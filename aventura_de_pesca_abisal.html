@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aventura de Pesca: Edición Abisal & Tycoon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            background-color: #0284c7;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .btn-arcade {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 #b45309, 0 8px 15px rgba(0,0,0,0.3);
+        }
+        .btn-arcade:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #b45309, 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .btn-blue {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 #1d4ed8, 0 8px 12px rgba(0,0,0,0.25);
+        }
+        .btn-blue:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #1d4ed8, 0 4px 6px rgba(0,0,0,0.25);
+        }
+        .btn-emerald {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 #047857, 0 8px 12px rgba(0,0,0,0.25);
+        }
+        .btn-emerald:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #047857, 0 4px 6px rgba(0,0,0,0.25);
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            border: 3px solid #ffffff;
+            box-shadow: 0 15px 35px rgba(0, 20, 45, 0.45);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #0284c7;
+            border-radius: 999px;
+        }
+        @keyframes pulseFast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        .animate-pulse-fast {
+            animation: pulseFast 0.7s infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Superior -->
+    <div id="hud" class="hidden absolute top-0 left-0 w-full p-2 sm:p-4 flex flex-wrap justify-between items-start gap-2 pointer-events-none z-10">
+        <!-- Izquierda: Dinero, Pasivo, Bolsa, Casco/Combustible y Oxígeno -->
+        <div class="flex flex-wrap gap-2 items-center">
+            <!-- Dinero e Ingreso Pasivo -->
+            <div class="bg-slate-900/90 backdrop-blur border-2 border-amber-400 rounded-2xl px-3 py-1.5 shadow-lg flex items-center gap-2 text-white">
+                <span class="text-xl sm:text-2xl">💰</span>
+                <div>
+                    <div class="text-[10px] text-amber-300 font-bold uppercase tracking-wider leading-none">
+                        Oro <span id="hud-passive" class="text-emerald-400 ml-1">(+$0/s)</span>
+                    </div>
+                    <div id="hud-money" class="text-lg sm:text-xl font-bold text-white leading-tight">$0</div>
+                </div>
+            </div>
+
+            <!-- Bolsa / Red -->
+            <div id="net-box" class="bg-slate-900/90 backdrop-blur border-2 border-sky-400 rounded-2xl px-3 py-1.5 shadow-lg flex items-center gap-2 text-white">
+                <span class="text-xl sm:text-2xl">🎒</span>
+                <div>
+                    <div class="text-[10px] text-sky-300 font-bold uppercase tracking-wider leading-none">Bolsa</div>
+                    <div class="text-lg sm:text-xl font-bold leading-tight">
+                        <span id="hud-net-count">0</span>/<span id="hud-net-max">6</span>
+                        <span id="hud-net-val" class="text-xs text-emerald-400 font-semibold ml-1">($0)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Integridad Casco y Combustible -->
+            <div class="bg-slate-900/90 backdrop-blur border-2 border-slate-400 rounded-2xl px-3 py-1.5 shadow-lg flex items-center gap-3 text-white">
+                <div>
+                    <div class="text-[10px] text-rose-300 font-bold uppercase leading-none">🛡️ Casco</div>
+                    <div class="w-16 h-2 bg-slate-700 rounded-full overflow-hidden mt-1">
+                        <div id="hud-hull-bar" class="h-full bg-rose-500 w-full transition-all"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-amber-300 font-bold uppercase leading-none">⛽ Fuel</div>
+                    <div class="w-16 h-2 bg-slate-700 rounded-full overflow-hidden mt-1">
+                        <div id="hud-fuel-bar" class="h-full bg-amber-400 w-full transition-all"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Oxígeno (Visible al bucear) -->
+            <div id="oxygen-box" class="hidden bg-slate-900/95 backdrop-blur border-2 border-cyan-400 rounded-2xl px-3 py-1.5 shadow-lg flex items-center gap-2 text-white">
+                <span class="text-xl">🫧</span>
+                <div>
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-[10px] text-cyan-300 font-bold uppercase leading-none">Oxígeno</span>
+                        <span id="hud-o2-text" class="text-[10px] font-bold text-cyan-200 leading-none">100%</span>
+                    </div>
+                    <div class="w-24 sm:w-28 h-2.5 bg-slate-700 rounded-full overflow-hidden mt-1 border border-cyan-500/40">
+                        <div id="hud-oxygen-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 w-full transition-all duration-100"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centro: Bioma, Profundidad y Viento -->
+        <div class="hidden lg:flex bg-slate-900/85 backdrop-blur border border-white/20 rounded-2xl px-4 py-1.5 text-white items-center gap-4 shadow-lg">
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Zona / Bioma</div>
+                <div id="hud-biome" class="text-sm font-bold text-amber-300">🏖️ Playa & Puerto</div>
+            </div>
+            <div class="h-6 w-px bg-white/20"></div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Profundidad</div>
+                <div id="hud-depth" class="text-sm font-bold text-sky-300">0 m</div>
+            </div>
+            <div class="h-6 w-px bg-white/20"></div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Viento / Clima</div>
+                <div id="hud-weather" class="text-sm font-bold text-emerald-300">☀️ Despejado</div>
+            </div>
+        </div>
+
+        <!-- Derecha: Botones de Acción Rápida -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <!-- Botón Aparcar en Playa / Lonja -->
+            <button id="btn-dock" class="hidden bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-2 rounded-xl shadow-lg text-xs sm:text-sm border-2 border-emerald-200 animate-bounce cursor-pointer">
+                🏖️ Lonja & Tienda [E]
+            </button>
+
+            <!-- Botón Bucear / Volver al Barco -->
+            <button id="btn-dive" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-3 py-2 rounded-xl shadow-lg text-xs sm:text-sm border-2 border-cyan-200 transition active:scale-95 cursor-pointer">
+                🤿 Bucear [B]
+            </button>
+
+            <!-- Botón Sonar -->
+            <button id="btn-sonar" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-2 rounded-xl shadow-lg text-xs sm:text-sm border-2 border-indigo-300 transition active:scale-95 cursor-pointer" title="Pulso de Sonar [Q]">
+                📡 Sonar [Q]
+            </button>
+
+            <!-- Botón Misiones -->
+            <button id="btn-missions" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-2 rounded-xl shadow-lg text-xs sm:text-sm border-2 border-amber-200 transition active:scale-95 cursor-pointer">
+                📜 Contratos
+            </button>
+
+            <!-- Botón Sonido -->
+            <button id="btn-mute" class="bg-slate-800/90 hover:bg-slate-700 text-white border border-slate-500 rounded-xl p-2 shadow-lg text-base transition active:scale-95 cursor-pointer">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- Barra de Tensión y Lucha con Pez (Cuando hay captura en caña) -->
+    <div id="tension-container" class="hidden absolute left-1/2 top-20 -translate-x-1/2 pointer-events-none z-10 flex flex-col items-center bg-slate-950/85 border-2 border-amber-400 rounded-2xl px-4 py-2 shadow-2xl">
+        <div class="flex items-center justify-between w-56 text-xs font-bold mb-1">
+            <span id="fight-fish-name" class="text-amber-300">🐟 Luchando...</span>
+            <span id="fight-fish-stamina" class="text-emerald-400">Energía: 100%</span>
+        </div>
+        <div class="w-56 h-3.5 bg-slate-800 rounded-full p-0.5 border border-white/30 overflow-hidden">
+            <div id="tension-bar" class="h-full w-1/4 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-600 transition-none"></div>
+        </div>
+        <div id="fight-hint" class="text-[11px] text-slate-300 mt-1 font-semibold">
+            Mantén Clic/Espacio para tirar · Suelta si llega al rojo
+        </div>
+    </div>
+
+    <!-- Barra de Potencia de Lanzamiento -->
+    <div id="power-meter-container" class="hidden absolute left-1/2 top-1/3 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 flex flex-col items-center">
+        <div class="bg-slate-950/85 text-amber-300 text-xs font-bold px-3 py-1 rounded-full mb-1 border border-amber-400/50">
+            🎯 POTENCIA DE LANZAMIENTO
+        </div>
+        <div class="w-48 h-4 bg-slate-900 rounded-full p-0.5 border-2 border-white shadow-xl">
+            <div id="power-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500"></div>
+        </div>
+    </div>
+
+    <!-- Controles Táctiles Flotantes (Móvil / Tablet) -->
+    <div id="mobile-controls" class="hidden md:hidden absolute bottom-4 left-4 right-4 flex justify-between items-end pointer-events-none z-10">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="mob-left" class="w-12 h-12 bg-slate-900/80 text-white rounded-2xl border-2 border-white/30 text-xl font-bold active:bg-sky-600">◀</button>
+            <button id="mob-right" class="w-12 h-12 bg-slate-900/80 text-white rounded-2xl border-2 border-white/30 text-xl font-bold active:bg-sky-600">▶</button>
+            <button id="mob-up" class="w-12 h-12 bg-slate-900/80 text-white rounded-2xl border-2 border-white/30 text-xl font-bold active:bg-sky-600">▲</button>
+            <button id="mob-down" class="w-12 h-12 bg-slate-900/80 text-white rounded-2xl border-2 border-white/30 text-xl font-bold active:bg-sky-600">▼</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="mob-dash" class="px-3 h-12 bg-amber-500/90 text-slate-950 rounded-2xl border-2 border-white font-bold text-xs">⚡ TURBO</button>
+            <button id="mob-fire" class="px-4 h-12 bg-rose-600/90 text-white rounded-2xl border-2 border-white font-bold text-xs">🔱 DISPARAR</button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Inicio -->
+    <div id="start-screen" class="absolute inset-0 bg-sky-950/60 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center">
+            <div class="inline-flex items-center gap-2 bg-amber-100 text-amber-900 font-bold px-4 py-1 rounded-full text-xs sm:text-sm mb-3 border border-amber-300">
+                🌊 Mundo Abierto 16,000m · 6 Biomas · Física Naval & Buceo Táctico
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-bold text-sky-800 mb-2 drop-shadow-sm">
+                ⚓ Aventura de Pesca: Abismo
+            </h1>
+            <p class="text-slate-600 mb-5 text-sm sm:text-base">
+                Explora un vasto océano desde la <strong>Playa Puerto</strong> hasta la <strong>Fosa Volcánica</strong>. Pesca con caña luchando contra la tensión del sedal, sumérgete con arpón gestionando tu oxígeno, saquea pecios hundidos y construye tu imperio pesquero.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-xs sm:text-sm mb-6">
+                <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3">
+                    <div class="font-bold text-sky-900 mb-1">🚤 Navegación & Pesca con Caña</div>
+                    <ul class="text-slate-600 space-y-1">
+                        <li>• <strong>A / D</strong> o <strong>◀ / ▶</strong>: Navegar (<strong>Shift</strong>: Turbo).</li>
+                        <li>• <strong>Mantener Clic / Espacio</strong>: Apuntar y lanzar.</li>
+                        <li>• <strong>Lucha de Tensión</strong>: Tira y suelta para cansar peces grandes sin romper el sedal.</li>
+                    </ul>
+                </div>
+                <div class="bg-cyan-50 border border-cyan-200 rounded-2xl p-3">
+                    <div class="font-bold text-cyan-900 mb-1">🤿 Buceo Táctico & Combate</div>
+                    <ul class="text-slate-600 space-y-1">
+                        <li>• <strong>B</strong>: Sumergirse / Volver al barco.</li>
+                        <li>• <strong>Ratón + Clic</strong>: Apuntar linterna y disparar arpón.</li>
+                        <li>• <strong>Oxígeno</strong>: Recoge burbujas en cuevas/pecios; ¡no llegues a 0% en el abismo!</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="btn-start-new" class="btn-arcade flex-1 bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-amber-950 font-bold text-lg sm:text-xl py-3.5 px-6 rounded-2xl cursor-pointer">
+                    🚤 Nueva Expedición
+                </button>
+                <button id="btn-continue" class="hidden btn-blue flex-1 bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-400 hover:to-sky-600 text-white font-bold text-lg sm:text-xl py-3.5 px-6 rounded-2xl cursor-pointer">
+                    💾 Continuar Guardado (<span id="save-money-preview">$0</span>)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Playa Puerto - Lonja & Astillero (Tienda con Descuentos) -->
+    <div id="shop-modal" class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 z-30">
+        <div class="glass-panel rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- Cabecera Tienda -->
+            <div class="bg-gradient-to-r from-sky-700 via-sky-600 to-emerald-600 p-4 sm:p-5 text-white flex flex-wrap justify-between items-center gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl sm:text-3xl">🏖️</span>
+                        <h2 class="text-xl sm:text-2xl font-bold">Lonja & Astillero del Puerto</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-sky-100">
+                        Casco reparado y combustible repostado gratis · <span id="shop-discount-banner" class="font-bold text-amber-300">🏷️ ¡Oferta del día activa!</span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-900/60 px-4 py-2 rounded-2xl border border-amber-300/50 text-right">
+                        <div class="text-[10px] uppercase text-amber-300 font-bold">Tu Capital</div>
+                        <div id="shop-money" class="text-xl sm:text-2xl font-bold text-white">$0</div>
+                    </div>
+                    <button id="btn-close-shop" class="bg-white/20 hover:bg-white/30 text-white font-bold w-10 h-10 rounded-xl text-xl cursor-pointer">✕</button>
+                </div>
+            </div>
+
+            <!-- Barra de Venta Rápida -->
+            <div class="bg-amber-50 border-b border-amber-200 px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+                <div class="text-sm text-slate-700">
+                    Capturas en bolsa: <strong id="shop-bag-count" class="text-sky-700">0</strong> piezas · Valor estimado: <strong id="shop-bag-value" class="text-emerald-600">$0</strong>
+                    <span id="shop-weather-bonus" class="hidden ml-2 text-xs bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full">⚡ +25% Bono Tormenta</span>
+                </div>
+                <button id="btn-sell-all" class="btn-emerald bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold px-5 py-2 rounded-xl text-sm cursor-pointer">
+                    💰 Vender Toda la Captura
+                </button>
+            </div>
+
+            <!-- Grid de Mejoras -->
+            <div id="shop-items-grid" class="p-4 sm:p-5 overflow-y-auto custom-scroll grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 flex-1">
+                <!-- Generado dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Tablón de Contratos / Misiones -->
+    <div id="missions-modal" class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="glass-panel rounded-3xl max-w-xl w-full p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-slate-800">📜 Contratos de Pesca & Expedición</h2>
+                <button id="btn-close-missions" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold w-9 h-9 rounded-xl cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 mb-4">Completa encargos de la cofradía para ganar recompensas extra en oro y reputación.</p>
+            <div id="missions-list" class="space-y-3 mb-4">
+                <!-- Generado dinámicamente -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. SISTEMA DE AUDIO PROCEDURAL (WEB AUDIO API)
+ * ============================================================================
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playTone(freq, type = 'sine', duration = 0.2, vol = 0.18, slideTo = null) {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    }
+
+    playCast() { this.playTone(540, 'sine', 0.3, 0.16, 160); }
+    playBite() {
+        this.playTone(360, 'triangle', 0.1, 0.22, 580);
+        setTimeout(() => this.playTone(620, 'triangle', 0.12, 0.22, 780), 80);
+    }
+    playHarpoon() { this.playTone(680, 'sawtooth', 0.16, 0.15, 190); }
+    playCannon() { this.playTone(130, 'sawtooth', 0.35, 0.28, 42); }
+    playSonar() { this.playTone(980, 'sine', 0.65, 0.18, 720); }
+    playBubble() { this.playTone(420 + Math.random() * 200, 'sine', 0.12, 0.12, 850); }
+    playWarning() { this.playTone(280, 'square', 0.14, 0.12, 220); }
+    playLineSnap() { this.playTone(260, 'sawtooth', 0.3, 0.25, 70); }
+
+    playSplash() {
+        if (this.muted || !this.ctx) return;
+        const len = this.ctx.sampleRate * 0.22;
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 550;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.22);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start();
+    }
+
+    playCoin() {
+        this.playTone(587.33, 'sine', 0.12, 0.18);
+        setTimeout(() => this.playTone(880, 'sine', 0.22, 0.18), 70);
+    }
+}
+
+const sound = new SoundEngine();
+
+/**
+ * ============================================================================
+ * 2. CONFIGURACIÓN DEL MUNDO, BIOMAS, ESPECIES Y MEJORAS
+ * ============================================================================
+ */
+const WORLD = {
+    width: 16000,
+    maxDepth: 3500, // metros visuales (1m = 1.5px -> 5250px de agua)
+    pxPerMeter: 1.5,
+    waterSurfaceY: 220,
+    portEndX: 620
+};
+
+const BIOMES = [
+    { id: 'port', name: '🏖️ Playa & Puerto', startX: 0, endX: 1400, skyTop: '#38bdf8', seaTop: '#0ea5e9', seaBot: '#0369a1' },
+    { id: 'reef', name: '🪸 Arrecife Coralino', startX: 1400, endX: 4400, skyTop: '#0284c7', seaTop: '#06b6d4', seaBot: '#0e7490' },
+    { id: 'pelagic', name: '🌊 Mar Pelágico', startX: 4400, endX: 7800, skyTop: '#0369a1', seaTop: '#0284c7', seaBot: '#1e3a8a' },
+    { id: 'wreckyard', name: '⚓ Cementerio de Pecios', startX: 7800, endX: 11200, skyTop: '#1e3a8a', seaTop: '#1d4ed8', seaBot: '#172554' },
+    { id: 'abyss', name: '🌌 Bosque Bioluminiscente', startX: 11200, endX: 13800, skyTop: '#1e1b4b', seaTop: '#1e1b4b', seaBot: '#090d16' },
+    { id: 'volcanic', name: '🌋 Fosa Volcánica', startX: 13800, endX: 16000, skyTop: '#31102f', seaTop: '#3b0764', seaBot: '#050508' }
+];
+
+const BOAT_TIERS = [
+    { name: 'Moto de Agua (Jet Ski)', speed: 5.2, hull: 100, fuel: 100, cannon: false, color: '#f97316', trim: '#fde047' },
+    { name: 'Lancha Costera', speed: 6.8, hull: 150, fuel: 140, cannon: false, color: '#ef4444', trim: '#ffffff' },
+    { name: 'Pesquero Clásico', speed: 8.2, hull: 230, fuel: 200, cannon: true, color: '#0284c7', trim: '#f59e0b' },
+    { name: 'Catamarán de Altura', speed: 9.8, hull: 320, fuel: 280, cannon: true, color: '#10b981', trim: '#ecfdf5' },
+    { name: 'Yate Expedición Polar', speed: 11.5, hull: 450, fuel: 380, cannon: true, color: '#f8fafc', trim: '#3b82f6' },
+    { name: 'Buque Abisal Híbrido', speed: 13.5, hull: 650, fuel: 520, cannon: true, color: '#1e293b', trim: '#38bdf8' }
+];
+
+const SPECIES = [
+    // Superficie & Arrecife
+    { id: 'clownfish', name: 'Pez Payaso', value: 35, minDepth: 15, maxDepth: 280, speed: 1.8, size: 18, strength: 12, stamina: 30, hostile: false, hp: 1, color: '#f97316', accent: '#ffffff', behavior: 'curious' },
+    { id: 'sardine', name: 'Caballa Plateada', value: 45, minDepth: 20, maxDepth: 350, speed: 2.8, size: 20, strength: 15, stamina: 35, hostile: false, hp: 1, color: '#38bdf8', accent: '#e0f2fe', behavior: 'school' },
+    { id: 'puffer', name: 'Pez Globo Dorado', value: 85, minDepth: 80, maxDepth: 520, speed: 1.4, size: 24, strength: 25, stamina: 50, hostile: false, hp: 2, color: '#eab308', accent: '#fef08a', behavior: 'shy' },
+    { id: 'tuna', name: 'Atún Aleta Azul', value: 140, minDepth: 150, maxDepth: 750, speed: 3.6, size: 32, strength: 42, stamina: 80, hostile: false, hp: 2, color: '#1d4ed8', accent: '#93c5fd', behavior: 'fighter' },
+    { id: 'jellyfish', name: 'Medusa Eléctrica', value: 120, minDepth: 180, maxDepth: 950, speed: 1.1, size: 26, strength: 20, stamina: 45, hostile: true, dmg: 14, hp: 2, color: '#c084fc', accent: '#f3e8ff', behavior: 'drift' },
+    // Aguas Medias & Pecios
+    { id: 'swordfish', name: 'Pez Espada', value: 240, minDepth: 380, maxDepth: 1250, speed: 4.3, size: 42, strength: 62, stamina: 115, hostile: false, hp: 3, color: '#0369a1', accent: '#bae6fd', behavior: 'fighter' },
+    { id: 'moray', name: 'Morena Gigante', value: 280, minDepth: 550, maxDepth: 1500, speed: 2.7, size: 38, strength: 55, stamina: 100, hostile: true, dmg: 20, hp: 3, color: '#15803d', accent: '#86efac', behavior: 'ambush' },
+    { id: 'tigershark', name: 'Tiburón Tigre', value: 420, minDepth: 650, maxDepth: 1850, speed: 3.8, size: 54, strength: 85, stamina: 160, hostile: true, dmg: 28, hp: 4, color: '#475569', accent: '#cbd5e1', behavior: 'aggressive' },
+    { id: 'manta', name: 'Mantarraya Abisal', value: 360, minDepth: 800, maxDepth: 2000, speed: 2.5, size: 50, strength: 70, stamina: 130, hostile: false, hp: 3, color: '#312e81', accent: '#818cf8', behavior: 'glide' },
+    // Abismo Bioluminiscente & Fosa Volcánica
+    { id: 'angler', name: 'Rape Abisal Linterna', value: 580, minDepth: 1400, maxDepth: 2600, speed: 2.2, size: 36, strength: 92, stamina: 170, hostile: true, dmg: 32, hp: 4, color: '#1e1b4b', accent: '#22d3ee', behavior: 'ambush' },
+    { id: 'oarfish', name: 'Pez Remo Emperador', value: 850, minDepth: 1750, maxDepth: 3000, speed: 2.9, size: 68, strength: 115, stamina: 210, hostile: false, hp: 5, color: '#e11d48', accent: '#fda4af', behavior: 'fighter' },
+    { id: 'squid', name: 'Calamar Vampiro', value: 980, minDepth: 2100, maxDepth: 3350, speed: 3.7, size: 52, strength: 125, stamina: 230, hostile: true, dmg: 38, hp: 5, color: '#7e22ce', accent: '#f0abfc', behavior: 'aggressive' },
+    { id: 'lavashark', name: 'Tiburón Magma', value: 1450, minDepth: 2500, maxDepth: 3500, speed: 4.1, size: 62, strength: 145, stamina: 270, hostile: true, dmg: 45, hp: 6, color: '#991b1b', accent: '#fb923c', behavior: 'aggressive' }
+];
+
+const UPGRADES_DEF = [
+    { id: 'boat', name: 'Embarcación & Motor', icon: '🚤', maxLv: 6, baseCost: 180, mult: 2.15, desc: 'Mejora diseño del barco, velocidad, casco, combustible y cañón (Nv.3+).' },
+    { id: 'rod', name: 'Caña & Carrete Reforzado', icon: '🎣', maxLv: 8, baseCost: 120, mult: 1.85, desc: 'Aumenta longitud de sedal, resistencia de tensión y fuerza de recogida.' },
+    { id: 'bag', name: 'Red & Bodega Expandible', icon: '🎒', maxLv: 8, baseCost: 100, mult: 1.8, desc: 'Amplía capacidad de captura (+4 peces/nv) y multiplica el valor de venta.' },
+    { id: 'suit', name: 'Traje Presión & Batiscafo', icon: '🤿', maxLv: 7, baseCost: 160, mult: 2.0, desc: 'Permite bajar más profundo sin daño por presión. ¡Nv.4+ desbloquea Batiscafo!' },
+    { id: 'oxygen', name: 'Tanques de Oxígeno O₂', icon: '🫧', maxLv: 8, baseCost: 110, mult: 1.75, desc: 'Aumenta reserva de aire y reduce consumo al bucear en grandes profundidades.' },
+    { id: 'harpoon', name: 'Arpón & Armamento Naval', icon: '🔱', maxLv: 7, baseCost: 150, mult: 1.9, desc: 'Mayor daño, velocidad de recarga y disparo triple eléctrico a partir de Nv.4.' },
+    { id: 'fleet', name: 'Flota Pesquera Autónoma', icon: '🚢', maxLv: 10, baseCost: 220, mult: 1.7, desc: 'Barcos aliados generan ingresos pasivos ($/s) continuamente incluso mientras buceas.' }
+];
+
+/**
+ * ============================================================================
+ * 3. ESTADO DEL JUEGO Y ENTIDADES
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const state = {
+    started: false,
+    paused: false,
+    width: window.innerWidth,
+    height: window.innerHeight,
+    camX: 0,
+    camY: 0,
+    time: 0,
+    dayCycle: 0.22, // 0..1 (0.25 mediodía, 0.75 noche)
+    weather: 'CLEAR', // CLEAR, WINDY, STORM
+    weatherTimer: 90,
+    windX: 0.4,
+    discountPct: 15,
+    discountItem: 'rod',
+
+    // Progresión del jugador
+    money: 120,
+    levels: {
+        boat: 1,
+        rod: 1,
+        bag: 1,
+        suit: 1,
+        oxygen: 1,
+        harpoon: 1,
+        fleet: 0
+    },
+    bag: [], // { name, value, color, size }
+    reputation: 0,
+
+    // Jugador Barco
+    boat: {
+        x: 340,
+        y: WORLD.waterSurfaceY,
+        vx: 0,
+        pitch: 0,
+        hull: 100,
+        maxHull: 100,
+        fuel: 100,
+        maxFuel: 100,
+        cannonCd: 0
+    },
+
+    // Jugador Buzo / Batiscafo
+    diver: {
+        active: false,
+        x: 340,
+        y: WORLD.waterSurfaceY + 40,
+        vx: 0,
+        vy: 0,
+        aimAngle: 0,
+        oxygen: 100,
+        maxOxygen: 100,
+        harpoonCd: 0,
+        maxHarpoonCd: 0.65,
+        dashCd: 0,
+        invuln: 0,
+        hypoxiaTimer: 0
+    },
+
+    // Caña y Anzuelo
+    hook: {
+        state: 'IDLE', // IDLE, AIMING, CASTING, SINKING, FIGHTING, REELING
+        angle: 0.35,
+        angleDir: 1,
+        power: 0,
+        powerDir: 1,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        tension: 0, // 0..100
+        fish: null,
+        fishStamina: 0
+    },
+
+    // Entidades del mundo
+    fishes: [],
+    airPockets: [],
+    shipwrecks: [],
+    pirates: [],
+    bosses: [],
+    projectiles: [],
+    currents: [],
+    particles: [],
+    floatingTexts: [],
+    sonarWaves: [],
+    missions: []
+};
+
+const keys = {};
+const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
+
+/**
+ * ============================================================================
+ * 4. GUARDADO AUTOMÁTICO Y UTILIDADES
+ * ============================================================================
+ */
+function saveGame() {
+    const data = {
+        money: state.money,
+        levels: state.levels,
+        bag: state.bag,
+        reputation: state.reputation,
+        boatX: state.boat.x
+    };
+    localStorage.setItem('aventuraPescaAbismoSave_v1', JSON.stringify(data));
+}
+
+function loadSavePreview() {
+    try {
+        const raw = localStorage.getItem('aventuraPescaAbismoSave_v1');
+        if (!raw) return null;
+        return JSON.parse(raw);
+    } catch { return null; }
+}
+
+function applySavedGame(data) {
+    if (!data) return;
+    state.money = data.money ?? 120;
+    state.levels = { ...state.levels, ...(data.levels || {}) };
+    state.bag = data.bag || [];
+    state.reputation = data.reputation || 0;
+    state.boat.x = Math.min(WORLD.width - 200, Math.max(220, data.boatX || 340));
+    recalcPlayerStats(true);
+}
+
+function recalcPlayerStats(refill = false) {
+    const bTier = BOAT_TIERS[Math.min(BOAT_TIERS.length - 1, state.levels.boat - 1)];
+    state.boat.maxHull = bTier.hull;
+    state.boat.maxFuel = bTier.fuel;
+    state.diver.maxOxygen = 100 + (state.levels.oxygen - 1) * 45;
+    state.diver.maxHarpoonCd = Math.max(0.24, 0.68 - (state.levels.harpoon - 1) * 0.065);
+    if (refill) {
+        state.boat.hull = state.boat.maxHull;
+        state.boat.fuel = state.boat.maxFuel;
+        state.diver.oxygen = state.diver.maxOxygen;
+    }
+}
+
+function getBagCapacity() {
+    return 6 + (state.levels.bag - 1) * 4;
+}
+
+function getSafeDepthLimit() {
+    // Traje Nv.1: 350m, Nv.2: 750m, Nv.3: 1300m, Nv.4 (Batiscafo): 2000m, Nv.5: 2600m, Nv.6: 3100m, Nv.7: 3600m
+    const limits = [350, 750, 1300, 2000, 2600, 3100, 3600];
+    return limits[Math.min(limits.length - 1, state.levels.suit - 1)];
+}
+
+function getPassiveIncome() {
+    if (state.levels.fleet <= 0) return 0;
+    return Math.round(state.levels.fleet * 6 + Math.pow(state.levels.fleet, 1.55) * 4);
+}
+
+function getCurrentBiome(x) {
+    for (const b of BIOMES) {
+        if (x >= b.startX && x < b.endX) return b;
+    }
+    return BIOMES[BIOMES.length - 1];
+}
+
+function addFloatingText(x, y, text, color = '#ffffff', size = 18) {
+    state.floatingTexts.push({ x, y, text, color, size, alpha: 1, vy: -1.3 });
+}
+
+function spawnParticles(x, y, color, count = 10, speed = 3) {
+    for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 0.5 + Math.random() * speed;
+        state.particles.push({
+            x, y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            r: 2 + Math.random() * 3,
+            color,
+            alpha: 1,
+            decay: 0.02 + Math.random() * 0.02
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * 5. INICIALIZACIÓN DEL MUNDO (PECES, PECIOS, BURBUJAS DE O2, JEFES)
+ * ============================================================================
+ */
+function initWorldEntities() {
+    state.fishes = [];
+    state.airPockets = [];
+    state.shipwrecks = [];
+    state.pirates = [];
+    state.bosses = [];
+    state.currents = [];
+
+    // 1. Pecios hundidos saqueables a distintas profundidades
+    const wreckDefs = [
+        { x: 2600, depth: 310, name: 'Goleta Coralina', reward: 320, reqSuit: 1 },
+        { x: 5800, depth: 720, name: 'Bergantín Mercante', reward: 780, reqSuit: 2 },
+        { x: 8600, depth: 1220, name: 'Galeón Español Hundido', reward: 1650, reqSuit: 3 },
+        { x: 10400, depth: 1850, name: 'Submarino Perdido K-19', reward: 2900, reqSuit: 4 },
+        { x: 14600, depth: 2850, name: 'Arca Abisal Ancestral', reward: 5500, reqSuit: 6 }
+    ];
+    wreckDefs.forEach(w => {
+        state.shipwrecks.push({
+            ...w,
+            y: WORLD.waterSurfaceY + w.depth * WORLD.pxPerMeter,
+            looted: false,
+            cooldown: 0
+        });
+    });
+
+    // 2. Bolsas de Aire / Fumarolas de Oxígeno submarinas (tácticas para buceo profundo)
+    for (let i = 0; i < 38; i++) {
+        const x = 900 + Math.random() * (WORLD.width - 1200);
+        const depth = 120 + Math.random() * 3100;
+        state.airPockets.push({
+            x,
+            y: WORLD.waterSurfaceY + depth * WORLD.pxPerMeter,
+            radius: 26,
+            charge: 100, // 0..100
+            phase: Math.random() * Math.PI * 2
+        });
+    }
+
+    // 3. Corrientes marinas dinámicas
+    for (let i = 0; i < 14; i++) {
+        const x = 1500 + i * 1050;
+        const depth = 180 + (i % 4) * 650;
+        state.currents.push({
+            x,
+            y: WORLD.waterSurfaceY + depth * WORLD.pxPerMeter,
+            w: 420,
+            h: 130,
+            vx: (i % 2 === 0 ? 1 : -1) * (1.8 + (i % 3) * 0.6),
+            vy: (i % 3 === 0 ? -0.6 : 0.4)
+        });
+    }
+
+    // 4. Jefes Abisales únicos
+    state.bosses = [
+        { id: 'megalodon', name: '🦈 MEGALODÓN ALFA', x: 6800, y: WORLD.waterSurfaceY + 1150 * WORLD.pxPerMeter, hp: 35, maxHp: 35, size: 105, value: 3500, vx: 2.2, alive: true, respawn: 0, color: '#334155' },
+        { id: 'kraken', name: '🐙 KRAKEN ANCESTRAL', x: 12300, y: WORLD.waterSurfaceY + 2150 * WORLD.pxPerMeter, hp: 55, maxHp: 55, size: 115, value: 6200, vx: 1.6, alive: true, respawn: 0, color: '#6b21a8' },
+        { id: 'leviathan', name: '🐉 LEVIATÁN VOLCÁNICO', x: 15100, y: WORLD.waterSurfaceY + 3100 * WORLD.pxPerMeter, hp: 80, maxHp: 80, size: 130, value: 9800, vx: 2.5, alive: true, respawn: 0, color: '#b91c1c' }
+    ];
+
+    // 5. Población inicial de peces (150 entidades distribuidas)
+    for (let i = 0; i < 150; i++) {
+        spawnMarineLife(true);
+    }
+
+    generateMissions();
+}
+
+function spawnMarineLife(initial = false) {
+    const x = initial ? (650 + Math.random() * (WORLD.width - 800)) : (Math.max(650, Math.min(WORLD.width - 200, state.boat.x + (Math.random() - 0.5) * 3200)));
+    const depth = 25 + Math.pow(Math.random(), 1.35) * (WORLD.maxDepth - 60);
+    const candidates = SPECIES.filter(s => depth >= s.minDepth && depth <= s.maxDepth);
+    const sp = candidates[Math.floor(Math.random() * candidates.length)] || SPECIES[0];
+
+    const y = WORLD.waterSurfaceY + depth * WORLD.pxPerMeter;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+
+    state.fishes.push({
+        sp,
+        x,
+        y,
+        baseY: y,
+        dir,
+        speed: sp.speed * (0.85 + Math.random() * 0.35),
+        hp: sp.hp,
+        phase: Math.random() * Math.PI * 2,
+        alertTimer: 0,
+        hooked: false
+    });
+}
+
+function generateMissions() {
+    state.missions = [
+        { id: 'm1', title: 'Captura Costera', desc: 'Vende 8 peces en la Lonja del Puerto', target: 8, progress: 0, reward: 220, done: false },
+        { id: 'm2', title: 'Explorador de Pecios', desc: 'Saquea 1 barco hundido en el fondo marino', target: 1, progress: 0, reward: 480, done: false },
+        { id: 'm3', title: 'Cazador de Profundidad', desc: 'Captura 3 criaturas hostiles con el arpón', target: 3, progress: 0, reward: 650, done: false }
+    ];
+}
+
+function advanceMission(id, amount = 1) {
+    const m = state.missions.find(x => x.id === id);
+    if (!m || m.done) return;
+    m.progress = Math.min(m.target, m.progress + amount);
+    if (m.progress >= m.target) {
+        m.done = true;
+        state.money += m.reward;
+        sound.playCoin();
+        addFloatingText(state.diver.active ? state.diver.x : state.boat.x, (state.diver.active ? state.diver.y : state.boat.y) - 50, `🏆 ¡Contrato Completado! +$${m.reward}`, '#fde047', 20);
+        saveGame();
+    }
+}
+
+/**
+ * ============================================================================
+ * 6. LÓGICA DE PESCA CON CAÑA (PICADA + TENSIÓN + LUCHA)
+ * ============================================================================
+ */
+function getRodTip() {
+    return {
+        x: state.boat.x + 42,
+        y: state.boat.y - 38 + Math.sin(state.time * 3) * 3
+    };
+}
+
+function getMaxLinePixels() {
+    return (180 + (state.levels.rod - 1) * 165) * WORLD.pxPerMeter;
+}
+
+function updateFishingRod(dt) {
+    if (state.diver.active) {
+        state.hook.state = 'IDLE';
+        state.hook.fish = null;
+        document.getElementById('tension-container').classList.add('hidden');
+        document.getElementById('power-meter-container').classList.add('hidden');
+        return;
+    }
+
+    const tip = getRodTip();
+    const h = state.hook;
+
+    if (h.state === 'IDLE') {
+        h.angle += h.angleDir * dt * 1.4;
+        if (h.angle > 1.05) { h.angle = 1.05; h.angleDir = -1; }
+        if (h.angle < -0.65) { h.angle = -0.65; h.angleDir = 1; }
+        h.x = tip.x + Math.sin(h.angle) * 28;
+        h.y = tip.y + Math.cos(h.angle) * 28;
+        document.getElementById('tension-container').classList.add('hidden');
+        document.getElementById('power-meter-container').classList.add('hidden');
+    } else if (h.state === 'AIMING') {
+        h.power += h.powerDir * dt * 1.35;
+        if (h.power >= 1) { h.power = 1; h.powerDir = -1; }
+        if (h.power <= 0.12) { h.power = 0.12; h.powerDir = 1; }
+        h.x = tip.x + Math.sin(h.angle) * 28;
+        h.y = tip.y + Math.cos(h.angle) * 28;
+        document.getElementById('power-meter-container').classList.remove('hidden');
+        document.getElementById('power-bar').style.width = `${Math.round(h.power * 100)}%`;
+    } else if (h.state === 'CASTING') {
+        document.getElementById('power-meter-container').classList.add('hidden');
+        h.x += h.vx + state.windX * 1.4;
+        h.y += h.vy;
+        h.vy += 0.28;
+        if (h.y >= WORLD.waterSurfaceY) {
+            sound.playSplash();
+            spawnParticles(h.x, WORLD.waterSurfaceY, '#e0f2fe', 10, 2.5);
+            h.state = 'SINKING';
+            h.vx *= 0.25;
+            h.vy = 3.2 + state.levels.rod * 0.25;
+        }
+    } else if (h.state === 'SINKING') {
+        // Puedes mover el anzuelo ligeramente izquierda/derecha bajo el agua con A/D
+        if (keys['ArrowLeft'] || keys['KeyA']) h.x -= 1.8;
+        if (keys['ArrowRight'] || keys['KeyD']) h.x += 1.8;
+        h.x += h.vx;
+        h.y += h.vy;
+        h.vx *= 0.94;
+
+        const dist = Math.hypot(h.x - tip.x, h.y - tip.y);
+        const maxLen = getMaxLinePixels() * (0.35 + h.power * 0.65);
+        if (dist >= maxLen || h.y >= WORLD.waterSurfaceY + WORLD.maxDepth * WORLD.pxPerMeter - 30) {
+            h.state = 'REELING';
+        }
+    } else if (h.state === 'FIGHTING' && h.fish) {
+        const f = h.fish;
+        const tensionBox = document.getElementById('tension-container');
+        tensionBox.classList.remove('hidden');
+        document.getElementById('fight-fish-name').textContent = `${f.sp.name} ($${f.sp.value})`;
+        const stamPct = Math.max(0, Math.round((h.fishStamina / f.sp.stamina) * 100));
+        document.getElementById('fight-fish-stamina').textContent = `Resistencia: ${stamPct}%`;
+
+        // El pez tira hacia abajo y hacia los lados en ráfagas
+        const surge = Math.sin(state.time * 5.5) > 0.25 ? 1.45 : 0.65;
+        const pullPower = (f.sp.strength * surge) / (1 + (state.levels.rod - 1) * 0.32);
+
+        const isReeling = mouse.down || keys['Space'] || keys['ArrowUp'] || keys['KeyW'];
+        const dx = tip.x - h.x;
+        const dy = tip.y - h.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (isReeling) {
+            // Subir tensión cuando tiras mientras el pez tiene energía
+            const tensionGain = (pullPower * 0.65) * (0.4 + 0.6 * (h.fishStamina / f.sp.stamina));
+            h.tension += tensionGain * dt * 2.2;
+            h.fishStamina -= (18 + state.levels.rod * 5) * dt;
+
+            const reelSpeed = Math.max(1.2, (5.2 + state.levels.rod * 0.7) - pullPower * 0.045);
+            if (dist > 12) {
+                h.x += (dx / dist) * reelSpeed;
+                h.y += (dy / dist) * reelSpeed;
+            }
+        } else {
+            // Al soltar, la tensión baja rápido y el pez se aleja un poco si aún tiene fuerza
+            h.tension = Math.max(0, h.tension - (38 + state.levels.rod * 4) * dt);
+            if (h.fishStamina > 0) {
+                h.x += Math.cos(state.time * 3) * 1.4;
+                h.y += Math.min(2.2, pullPower * 0.03);
+            }
+        }
+
+        // Si el pez se queda sin resistencia, se recoge sin peligro
+        if (h.fishStamina <= 0) {
+            h.fishStamina = 0;
+            h.tension = Math.max(0, h.tension - 25 * dt);
+        }
+
+        // Rotura del sedal si tensión >= 100
+        if (h.tension >= 100) {
+            sound.playLineSnap();
+            addFloatingText(h.x, h.y, '💥 ¡Sedal roto! Suelta cuando suba al rojo', '#f87171', 16);
+            spawnParticles(h.x, h.y, '#ffffff', 12, 3);
+            f.hooked = false;
+            h.fish = null;
+            h.state = 'IDLE';
+            h.tension = 0;
+            tensionBox.classList.add('hidden');
+            return;
+        }
+
+        f.x = h.x;
+        f.y = h.y;
+        document.getElementById('tension-bar').style.width = `${Math.min(100, Math.round(h.tension))}%`;
+
+        // Llegó a superficie -> Capturado
+        if (dist <= 26 || h.y <= WORLD.waterSurfaceY + 6) {
+            collectCatch(f.sp);
+            state.fishes = state.fishes.filter(x => x !== f);
+            spawnMarineLife(false);
+            h.fish = null;
+            h.state = 'IDLE';
+            h.tension = 0;
+            tensionBox.classList.add('hidden');
+        }
+    } else if (h.state === 'REELING') {
+        document.getElementById('tension-container').classList.add('hidden');
+        const dx = tip.x - h.x;
+        const dy = tip.y - h.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = 9 + state.levels.rod * 1.1;
+        if (dist <= speed + 10) {
+            h.state = 'IDLE';
+        } else {
+            h.x += (dx / dist) * speed;
+            h.y += (dy / dist) * speed;
+        }
+    }
+}
+
+function collectCatch(sp) {
+    const cap = getBagCapacity();
+    if (state.bag.length >= cap) {
+        sound.playWarning();
+        addFloatingText(state.diver.active ? state.diver.x : state.boat.x, (state.diver.active ? state.diver.y : state.boat.y) - 40, '🎒 ¡Bolsa llena! Vuelve a la Playa a vender', '#fbbf24', 16);
+        return false;
+    }
+    const mult = 1 + (state.levels.bag - 1) * 0.18;
+    const finalVal = Math.round(sp.value * mult);
+    state.bag.push({ name: sp.name, value: finalVal, color: sp.color, size: sp.size });
+    sound.playCoin();
+    const px = state.diver.active ? state.diver.x : state.boat.x;
+    const py = state.diver.active ? state.diver.y : state.boat.y;
+    addFloatingText(px, py - 35, `+${sp.name} ($${finalVal})`, '#4ade80', 17);
+    saveGame();
+    return true;
+}
+
+/**
+ * ============================================================================
+ * 7. LÓGICA DE BUCEO TÁCTICO, OXÍGENO Y ARPÓN
+ * ============================================================================
+ */
+function toggleDive() {
+    if (!state.started) return;
+    sound.init();
+    if (!state.diver.active) {
+        if (state.boat.x < WORLD.portEndX - 120) {
+            addFloatingText(state.boat.x, state.boat.y - 45, '⚠️ Aléjate un poco de la orilla para bucear', '#fbbf24', 15);
+            return;
+        }
+        state.diver.active = true;
+        state.diver.x = state.boat.x;
+        state.diver.y = WORLD.waterSurfaceY + 45;
+        state.diver.vx = 0;
+        state.diver.vy = 1.5;
+        state.diver.oxygen = state.diver.maxOxygen;
+        state.hook.state = 'IDLE';
+        state.hook.fish = null;
+        sound.playSplash();
+        spawnParticles(state.diver.x, WORLD.waterSurfaceY, '#bae6fd', 14, 3);
+        document.getElementById('btn-dive').textContent = '🚤 Subir al Barco [B]';
+        document.getElementById('oxygen-box').classList.remove('hidden');
+    } else {
+        // Subir al barco (si estás cerca de la superficie o teletransporte de emergencia cerca del barco)
+        const distBoat = Math.hypot(state.diver.x - state.boat.x, state.diver.y - state.boat.y);
+        if (distBoat < 240 || state.diver.y < WORLD.waterSurfaceY + 180) {
+            state.diver.active = false;
+            state.boat.x = Math.max(240, Math.min(WORLD.width - 200, state.diver.x));
+            sound.playSplash();
+            document.getElementById('btn-dive').textContent = '🤿 Bucear [B]';
+            document.getElementById('oxygen-box').classList.add('hidden');
+        } else {
+            addFloatingText(state.diver.x, state.diver.y - 30, '⬆️ Nada hacia la superficie para subir al barco', '#38bdf8', 15);
+        }
+    }
+}
+
+function fireHarpoonOrCannon() {
+    if (!state.started) return;
+    sound.init();
+
+    if (state.diver.active) {
+        if (state.diver.harpoonCd > 0) return;
+        state.diver.harpoonCd = state.diver.maxHarpoonCd;
+        sound.playHarpoon();
+
+        const dmg = 1 + Math.floor((state.levels.harpoon - 1) * 0.85);
+        const isTriple = state.levels.harpoon >= 4;
+        const angles = isTriple ? [state.diver.aimAngle - 0.14, state.diver.aimAngle, state.diver.aimAngle + 0.14] : [state.diver.aimAngle];
+
+        angles.forEach(ang => {
+            state.projectiles.push({
+                type: 'HARPOON',
+                fromPlayer: true,
+                x: state.diver.x + Math.cos(ang) * 26,
+                y: state.diver.y + Math.sin(ang) * 26,
+                vx: Math.cos(ang) * 14.5,
+                vy: Math.sin(ang) * 14.5,
+                dmg,
+                life: 0.75,
+                electric: state.levels.harpoon >= 5
+            });
+        });
+
+        // Ligero retroceso hidrodinámico
+        state.diver.vx -= Math.cos(state.diver.aimAngle) * 1.1;
+        state.diver.vy -= Math.sin(state.diver.aimAngle) * 1.1;
+    } else {
+        // Cañón naval del barco (requiere Barco Nv.3+)
+        const bTier = BOAT_TIERS[Math.min(BOAT_TIERS.length - 1, state.levels.boat - 1)];
+        if (!bTier.cannon) return;
+        if (state.boat.cannonCd > 0) return;
+        state.boat.cannonCd = 0.85;
+        sound.playCannon();
+
+        const dir = mouse.worldX >= state.boat.x ? 1 : -1;
+        state.projectiles.push({
+            type: 'CANNONBALL',
+            fromPlayer: true,
+            x: state.boat.x + dir * 45,
+            y: state.boat.y - 16,
+            vx: dir * 13,
+            vy: -3.5,
+            dmg: 2 + state.levels.harpoon,
+            life: 1.6
+        });
+        spawnParticles(state.boat.x + dir * 45, state.boat.y - 16, '#fb923c', 12, 3.5);
+    }
+}
+
+function triggerSonar() {
+    if (!state.started) return;
+    sound.init();
+    sound.playSonar();
+    const ox = state.diver.active ? state.diver.x : state.boat.x;
+    const oy = state.diver.active ? state.diver.y : state.boat.y;
+    state.sonarWaves.push({ x: ox, y: oy, r: 20, maxR: 1900, alpha: 0.95 });
+    addFloatingText(ox, oy - 40, '📡 Sonar Activo: Pecios, Aire y Jefes revelados', '#818cf8', 15);
+}
+
+/**
+ * ============================================================================
+ * 8. ACTUALIZACIÓN PRINCIPAL (FÍSICA, OXÍGENO, FAUNA, PIRATAS Y CLIMA)
+ * ============================================================================
+ */
+function update(dt) {
+    state.time += dt;
+    if (!state.started || state.paused) return;
+
+    // 1. Ingresos pasivos de la Flota Autónoma
+    const passive = getPassiveIncome();
+    if (passive > 0) {
+        state.money += passive * dt;
+    }
+
+    // 2. Ciclo día/noche y clima dinámico
+    state.dayCycle = (state.dayCycle + dt * 0.0045) % 1;
+    state.weatherTimer -= dt;
+    if (state.weatherTimer <= 0) {
+        const modes = ['CLEAR', 'CLEAR', 'WINDY', 'STORM'];
+        state.weather = modes[Math.floor(Math.random() * modes.length)];
+        state.weatherTimer = 65 + Math.random() * 45;
+        state.windX = state.weather === 'STORM' ? -1.4 : (state.weather === 'WINDY' ? 0.9 : 0.35);
+    }
+
+    // 3. Actualizar Barco
+    const bTier = BOAT_TIERS[Math.min(BOAT_TIERS.length - 1, state.levels.boat - 1)];
+    if (state.boat.cannonCd > 0) state.boat.cannonCd -= dt;
+
+    if (!state.diver.active) {
+        let accel = 0;
+        const boost = (keys['ShiftLeft'] || keys['ShiftRight']) && state.boat.fuel > 2 ? 1.55 : 1.0;
+        if (keys['ArrowLeft'] || keys['KeyA']) accel -= 0.42 * boost;
+        if (keys['ArrowRight'] || keys['KeyD']) accel += 0.42 * boost;
+
+        if (accel !== 0 && state.boat.fuel > 0) {
+            state.boat.vx += accel;
+            state.boat.fuel = Math.max(0, state.boat.fuel - (boost > 1 ? 3.2 : 1.1) * dt);
+        } else if (accel !== 0 && state.boat.fuel <= 0) {
+            // Remo de reserva lento si se acaba el fuel
+            state.boat.vx += accel * 0.35;
+        }
+
+        const maxSpd = bTier.speed * boost;
+        state.boat.vx = Math.max(-maxSpd, Math.min(maxSpd, state.boat.vx));
+        state.boat.vx *= 0.94; // Arrastre hidrodinámico
+        state.boat.x += state.boat.vx;
+        state.boat.x = Math.max(180, Math.min(WORLD.width - 180, state.boat.x));
+
+        // Cabeceo realista por olas y aceleración
+        const waveSlope = Math.cos(state.boat.x * 0.015 + state.time * 2.4) * 0.04;
+        state.boat.pitch += ((state.boat.vx * 0.018 + waveSlope) - state.boat.pitch) * 0.15;
+
+        // Estela de espuma
+        if (Math.abs(state.boat.vx) > 1.2 && Math.random() < 0.45) {
+            state.particles.push({
+                x: state.boat.x - Math.sign(state.boat.vx) * 42,
+                y: WORLD.waterSurfaceY + 4,
+                vx: -state.boat.vx * 0.25,
+                vy: -0.4 - Math.random() * 0.6,
+                r: 3 + Math.random() * 3,
+                color: '#f0f9ff',
+                alpha: 0.75,
+                decay: 0.03
+            });
+        }
+    } else {
+        state.boat.vx *= 0.9;
+        state.boat.x += state.boat.vx;
+    }
+
+    // 4. Actualizar Buzo / Batiscafo & Sistema de Oxígeno Táctico
+    if (state.diver.active) {
+        const d = state.diver;
+        if (d.harpoonCd > 0) d.harpoonCd -= dt;
+        if (d.dashCd > 0) d.dashCd -= dt;
+        if (d.invuln > 0) d.invuln -= dt;
+
+        const swimSpeed = 4.6 + (state.levels.suit - 1) * 0.55;
+        let ax = 0, ay = 0;
+        if (keys['ArrowLeft'] || keys['KeyA']) ax -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) ax += 1;
+        if (keys['ArrowUp'] || keys['KeyW']) ay -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) ay += 1;
+
+        // Dash submarino (consume ráfaga de oxígeno extra)
+        const dashing = (keys['ShiftLeft'] || keys['ShiftRight']) && d.dashCd <= 0 && (ax !== 0 || ay !== 0);
+        if (dashing) {
+            d.vx += ax * 7.5;
+            d.vy += ay * 7.5;
+            d.dashCd = 1.1;
+            d.oxygen = Math.max(0, d.oxygen - 4.5);
+            sound.playBubble();
+            spawnParticles(d.x, d.y, '#bae6fd', 10, 2.5);
+        }
+
+        d.vx += ax * 0.48;
+        d.vy += ay * 0.48;
+
+        // Empuje de corrientes marinas
+        state.currents.forEach(c => {
+            if (Math.abs(d.x - c.x) < c.w * 0.5 && Math.abs(d.y - c.y) < c.h * 0.5) {
+                d.vx += c.vx * 0.14;
+                d.vy += c.vy * 0.14;
+            }
+        });
+
+        d.vx *= 0.9;
+        d.vy *= 0.9;
+        const maxSwim = swimSpeed * 1.8;
+        d.vx = Math.max(-maxSwim, Math.min(maxSwim, d.vx));
+        d.vy = Math.max(-maxSwim, Math.min(maxSwim, d.vy));
+
+        d.x += d.vx;
+        d.y += d.vy;
+        d.x = Math.max(220, Math.min(WORLD.width - 150, d.x));
+
+        const minWaterY = WORLD.waterSurfaceY + 18;
+        const maxWaterY = WORLD.waterSurfaceY + WORLD.maxDepth * WORLD.pxPerMeter - 25;
+        d.y = Math.max(minWaterY, Math.min(maxWaterY, d.y));
+
+        // Ángulo de linterna y arpón hacia el ratón
+        d.aimAngle = Math.atan2(mouse.worldY - d.y, mouse.worldX - d.x);
+
+        // Consumo realista de Oxígeno: aumenta con profundidad, carga de bolsa y movimiento
+        const currentDepthM = Math.max(0, (d.y - WORLD.waterSurfaceY) / WORLD.pxPerMeter);
+        const depthFactor = 1 + (currentDepthM / 1800) * 0.65;
+        const bagWeightFactor = 1 + (state.bag.length / getBagCapacity()) * 0.35;
+        const suitEfficiency = Math.max(0.55, 1 - (state.levels.oxygen - 1) * 0.05);
+        const o2Drain = (3.1 * depthFactor * bagWeightFactor * suitEfficiency) * dt;
+
+        if (d.y <= WORLD.waterSurfaceY + 28) {
+            // En superficie recarga aire rápido
+            d.oxygen = Math.min(d.maxOxygen, d.oxygen + 35 * dt);
+        } else {
+            d.oxygen = Math.max(0, d.oxygen - o2Drain);
+        }
+
+        // Daño por presión si bajas más allá del límite de tu traje/batiscafo
+        const safeLimit = getSafeDepthLimit();
+        if (currentDepthM > safeLimit && d.invuln <= 0) {
+            state.boat.hull = Math.max(0, state.boat.hull - 8 * dt);
+            if (Math.random() < 0.08) {
+                addFloatingText(d.x, d.y - 35, `⚠️ ¡PRESIÓN EXTREMA! (Máx ${safeLimit}m)`, '#f43f5e', 14);
+            }
+        }
+
+        // Alerta de hipoxia (< 25% O2)
+        const o2Pct = (d.oxygen / d.maxOxygen) * 100;
+        if (o2Pct < 25 && o2Pct > 0) {
+            d.hypoxiaTimer -= dt;
+            if (d.hypoxiaTimer <= 0) {
+                sound.playWarning();
+                d.hypoxiaTimer = 1.2;
+            }
+        }
+
+        // Si se agota el Oxígeno -> Ascenso de emergencia con penalización
+        if (d.oxygen <= 0) {
+            sound.playLineSnap();
+            const lostCount = Math.ceil(state.bag.length * 0.4);
+            if (lostCount > 0) state.bag.splice(0, lostCount);
+            state.boat.hull = Math.max(15, state.boat.hull - 25);
+            d.active = false;
+            state.boat.x = Math.max(240, Math.min(WORLD.width - 200, d.x));
+            document.getElementById('btn-dive').textContent = '🤿 Bucear [B]';
+            document.getElementById('oxygen-box').classList.add('hidden');
+            addFloatingText(state.boat.x, state.boat.y - 55, '🚨 ¡SIN OXÍGENO! Rescate de emergencia (-40% bolsa)', '#f43f5e', 17);
+            saveGame();
+        }
+    }
+
+    // 5. Actualizar Bolsas de Aire (Recarga de O2 al nadar cerca)
+    state.airPockets.forEach(ap => {
+        ap.phase += dt * 3;
+        if (ap.charge < 100) ap.charge = Math.min(100, ap.charge + 5 * dt);
+        if (state.diver.active && ap.charge > 10) {
+            const dist = Math.hypot(state.diver.x - ap.x, state.diver.y - ap.y);
+            if (dist < ap.radius + 26) {
+                const transfer = Math.min(ap.charge, 45 * dt);
+                ap.charge -= transfer;
+                state.diver.oxygen = Math.min(state.diver.maxOxygen, state.diver.oxygen + transfer * 1.4);
+                if (Math.random() < 0.25) sound.playBubble();
+            }
+        }
+    });
+
+    // 6. Actualizar Pecios Hundidos (Saqueo al bucear)
+    state.shipwrecks.forEach(w => {
+        if (w.looted) {
+            w.cooldown -= dt;
+            if (w.cooldown <= 0) w.looted = false;
+            return;
+        }
+        if (state.diver.active) {
+            const dist = Math.hypot(state.diver.x - w.x, state.diver.y - w.y);
+            if (dist < 75) {
+                if (state.levels.suit < w.reqSuit) {
+                    if (Math.random() < 0.05) {
+                        addFloatingText(w.x, w.y - 45, `🔒 Requiere Traje/Batiscafo Nv.${w.reqSuit}`, '#fbbf24', 15);
+                    }
+                } else {
+                    w.looted = true;
+                    w.cooldown = 180;
+                    state.money += w.reward;
+                    sound.playCoin();
+                    spawnParticles(w.x, w.y, '#fde047', 22, 4);
+                    addFloatingText(w.x, w.y - 45, `🏴‍☠️ ¡Tesoro de ${w.name}! +$${w.reward}`, '#fde047', 19);
+                    advanceMission('m2', 1);
+                    saveGame();
+                }
+            }
+        }
+    });
+
+    // 7. Actualizar Caña de Pescar
+    updateFishingRod(dt);
+
+    // 8. Actualizar Fauna Marina (Comportamientos, Picadas y Ataques)
+    state.fishes.forEach(f => {
+        if (f.hooked) return;
+        f.phase += dt * 4;
+
+        // Interacción con anzuelo cuando está sumergido
+        if (!state.diver.active && (state.hook.state === 'SINKING' || state.hook.state === 'REELING') && !state.hook.fish) {
+            const distHook = Math.hypot(f.x - state.hook.x, f.y - state.hook.y);
+            if (distHook < 110 && f.sp.behavior !== 'shy') {
+                // El pez se siente atraído por el cebo
+                f.x += Math.sign(state.hook.x - f.x) * f.speed * 0.75;
+                f.y += Math.sign(state.hook.y - f.y) * 1.1;
+            }
+            if (distHook < f.sp.size * 0.8 + 12) {
+                f.hooked = true;
+                state.hook.fish = f;
+                state.hook.state = 'FIGHTING';
+                state.hook.fishStamina = f.sp.stamina;
+                state.hook.tension = 18;
+                sound.playBite();
+                spawnParticles(f.x, f.y, '#ffffff', 8, 2);
+                return;
+            }
+        }
+
+        // IA cuando el buzo está en el agua
+        let chased = false;
+        if (state.diver.active) {
+            const dx = state.diver.x - f.x;
+            const dy = state.diver.y - f.y;
+            const distDiver = Math.hypot(dx, dy);
+
+            if (f.sp.hostile && distDiver < 320) {
+                // Criatura hostil persigue al buzo
+                chased = true;
+                f.dir = dx >= 0 ? 1 : -1;
+                f.x += (dx / distDiver) * (f.speed * 1.35);
+                f.y += (dy / distDiver) * (f.speed * 1.35);
+
+                if (distDiver < f.sp.size * 0.75 + 16 && state.diver.invuln <= 0) {
+                    state.diver.invuln = 1.1;
+                    const armor = Math.max(0.4, 1 - (state.levels.suit - 1) * 0.1);
+                    const dmg = Math.round(f.sp.dmg * armor);
+                    state.diver.oxygen = Math.max(0, state.diver.oxygen - dmg * 0.65);
+                    state.boat.hull = Math.max(0, state.boat.hull - dmg * 0.5);
+                    state.diver.vx = (dx / distDiver) * -7;
+                    state.diver.vy = (dy / distDiver) * -7;
+                    sound.playWarning();
+                    addFloatingText(state.diver.x, state.diver.y - 30, `🦈 ¡Mordisco! -${Math.round(dmg * 0.65)} O₂`, '#f43f5e', 16);
+                }
+            } else if (!f.sp.hostile && distDiver < 140 && f.sp.behavior === 'shy') {
+                // Peces tímidos huyen si nadas muy rápido cerca
+                chased = true;
+                f.dir = dx >= 0 ? -1 : 1;
+                f.x -= (dx / distDiver) * (f.speed * 1.5);
+            }
+        }
+
+        if (!chased) {
+            f.x += f.dir * f.speed;
+            f.y = f.baseY + Math.sin(f.phase) * 7;
+            if (f.x < 680) { f.x = 680; f.dir = 1; }
+            if (f.x > WORLD.width - 160) { f.x = WORLD.width - 160; f.dir = -1; }
+        }
+    });
+
+    // 9. Jefes Abisales
+    state.bosses.forEach(b => {
+        if (!b.alive) {
+            b.respawn -= dt;
+            if (b.respawn <= 0) { b.alive = true; b.hp = b.maxHp; }
+            return;
+        }
+        b.x += b.vx;
+        if (b.x < 4500 || b.x > WORLD.width - 300) b.vx *= -1;
+        if (state.diver.active) {
+            const dx = state.diver.x - b.x;
+            const dy = state.diver.y - b.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 480) {
+                b.x += (dx / dist) * 2.2;
+                b.y += (dy / dist) * 2.2;
+                if (dist < b.size * 0.7 && state.diver.invuln <= 0) {
+                    state.diver.invuln = 1.3;
+                    state.diver.oxygen = Math.max(0, state.diver.oxygen - 22);
+                    state.boat.hull = Math.max(0, state.boat.hull - 20);
+                    addFloatingText(state.diver.x, state.diver.y - 40, `💥 ¡Embiste de ${b.name}!`, '#f43f5e', 18);
+                }
+            }
+        }
+    });
+
+    // 10. Piratas poco frecuentes en aguas lejanas (> 3500m)
+    if (state.pirates.length < 2 && state.boat.x > 3500 && Math.random() < 0.0012) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        state.pirates.push({
+            x: Math.max(1800, Math.min(WORLD.width - 300, state.boat.x + side * 1200)),
+            y: WORLD.waterSurfaceY,
+            hp: 10,
+            maxHp: 10,
+            cd: 2.2
+        });
+        addFloatingText(state.boat.x, state.boat.y - 60, '🏴‍☠️ ¡Galeón Pirata avistado! Huye a la playa o usa el cañón [F]', '#f87171', 16);
+    }
+
+    for (let i = state.pirates.length - 1; i >= 0; i--) {
+        const p = state.pirates[i];
+        const dx = state.boat.x - p.x;
+        if (state.boat.x < WORLD.portEndX + 200) {
+            // Zona segura de la playa: piratas se retiran
+            p.x += 3.5;
+            if (Math.abs(dx) > 1500) state.pirates.splice(i, 1);
+            continue;
+        }
+        p.x += Math.sign(dx) * 3.4;
+        p.cd -= dt;
+        if (Math.abs(dx) < 520 && p.cd <= 0 && !state.diver.active) {
+            p.cd = 2.6;
+            state.projectiles.push({
+                type: 'CANNONBALL',
+                fromPlayer: false,
+                x: p.x,
+                y: p.y - 16,
+                vx: Math.sign(dx) * 9.5,
+                vy: -2.8,
+                dmg: 14,
+                life: 1.5
+            });
+        }
+    }
+
+    // 11. Proyectiles (Arpones y Balas de Cañón)
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.vx;
+        pr.y += pr.vy;
+        if (pr.type === 'CANNONBALL') pr.vy += 0.14;
+        pr.life -= dt;
+
+        let hit = false;
+        if (pr.fromPlayer && pr.type === 'HARPOON') {
+            // Impacto contra peces/criaturas
+            for (let j = state.fishes.length - 1; j >= 0; j--) {
+                const f = state.fishes[j];
+                if (Math.hypot(pr.x - f.x, pr.y - f.y) < f.sp.size * 0.85 + 10) {
+                    f.hp -= pr.dmg;
+                    hit = true;
+                    spawnParticles(f.x, f.y, pr.electric ? '#38bdf8' : '#fca5a5', 8, 2.5);
+                    if (f.hp <= 0) {
+                        if (collectCatch(f.sp)) {
+                            if (f.sp.hostile) advanceMission('m3', 1);
+                            state.fishes.splice(j, 1);
+                            spawnMarineLife(false);
+                        }
+                    }
+                    break;
+                }
+            }
+            // Impacto contra Jefes
+            if (!hit) {
+                for (const b of state.bosses) {
+                    if (b.alive && Math.hypot(pr.x - b.x, pr.y - b.y) < b.size * 0.75) {
+                        b.hp -= pr.dmg;
+                        hit = true;
+                        spawnParticles(pr.x, pr.y, '#fde047', 12, 3.5);
+                        if (b.hp <= 0) {
+                            b.alive = false;
+                            b.respawn = 240;
+                            state.money += b.value;
+                            sound.playCoin();
+                            addFloatingText(b.x, b.y - 50, `👑 ¡DERROTASTE A ${b.name}! +$${b.value}`, '#fde047', 22);
+                            saveGame();
+                        }
+                        break;
+                    }
+                }
+            }
+        } else if (pr.fromPlayer && pr.type === 'CANNONBALL') {
+            for (let j = state.pirates.length - 1; j >= 0; j--) {
+                const p = state.pirates[j];
+                if (Math.hypot(pr.x - p.x, pr.y - p.y) < 55) {
+                    p.hp -= pr.dmg;
+                    hit = true;
+                    spawnParticles(p.x, p.y - 15, '#fb923c', 16, 4);
+                    if (p.hp <= 0) {
+                        state.money += 650;
+                        sound.playCoin();
+                        addFloatingText(p.x, p.y - 45, '💥 ¡Galeón Pirata Hundido! +$650', '#fde047', 19);
+                        state.pirates.splice(j, 1);
+                        saveGame();
+                    }
+                    break;
+                }
+            }
+        } else if (!pr.fromPlayer) {
+            if (Math.hypot(pr.x - state.boat.x, pr.y - state.boat.y) < 50) {
+                state.boat.hull = Math.max(0, state.boat.hull - pr.dmg);
+                hit = true;
+                spawnParticles(state.boat.x, state.boat.y - 10, '#f43f5e', 12, 3);
+                addFloatingText(state.boat.x, state.boat.y - 45, `💥 -${pr.dmg} Casco`, '#f43f5e', 16);
+            }
+        }
+
+        if (hit || pr.life <= 0) state.projectiles.splice(i, 1);
+    }
+
+    // 12. Reparación de emergencia si el casco llega a 0
+    if (state.boat.hull <= 0) {
+        state.boat.x = 340;
+        state.boat.vx = 0;
+        state.boat.hull = state.boat.maxHull;
+        state.boat.fuel = state.boat.maxFuel;
+        state.diver.active = false;
+        const fee = Math.min(Math.floor(state.money * 0.25), 400);
+        state.money = Math.max(0, state.money - fee);
+        document.getElementById('btn-dive').textContent = '🤿 Bucear [B]';
+        document.getElementById('oxygen-box').classList.add('hidden');
+        addFloatingText(340, WORLD.waterSurfaceY - 60, `🛟 Remolcado al Puerto (-$${fee} reparación)`, '#fbbf24', 18);
+        saveGame();
+    }
+
+    // 13. Partículas, textos flotantes y ondas de sonar
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.alpha -= pt.decay;
+        if (pt.alpha <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y += ft.vy;
+        ft.alpha -= 0.015;
+        if (ft.alpha <= 0) state.floatingTexts.splice(i, 1);
+    }
+    for (let i = state.sonarWaves.length - 1; i >= 0; i--) {
+        const sw = state.sonarWaves[i];
+        sw.r += 650 * dt;
+        sw.alpha = Math.max(0, 1 - sw.r / sw.maxR);
+        if (sw.r >= sw.maxR) state.sonarWaves.splice(i, 1);
+    }
+
+    // 14. Cámara suave siguiendo al buzo o al barco
+    const targetX = (state.diver.active ? state.diver.x : state.boat.x) - state.width * 0.5;
+    const targetY = (state.diver.active ? state.diver.y : (state.hook.state !== 'IDLE' && state.hook.state !== 'AIMING' ? (state.boat.y + state.hook.y) * 0.5 : state.boat.y + 90)) - state.height * 0.45;
+    state.camX += (Math.max(0, Math.min(WORLD.width - state.width, targetX)) - state.camX) * 0.1;
+    state.camY += (Math.max(0, Math.min(WORLD.waterSurfaceY + WORLD.maxDepth * WORLD.pxPerMeter - state.height + 80, targetY)) - state.camY) * 0.1;
+
+    mouse.worldX = mouse.x + state.camX;
+    mouse.worldY = mouse.y + state.camY;
+
+    updateHUD();
+}
+
+/**
+ * ============================================================================
+ * 9. ACTUALIZACIÓN DE INTERFAZ HUD
+ * ============================================================================
+ */
+function updateHUD() {
+    document.getElementById('hud-money').textContent = `$${Math.floor(state.money).toLocaleString()}`;
+    document.getElementById('hud-passive').textContent = `(+$${getPassiveIncome()}/s)`;
+    const bagVal = state.bag.reduce((acc, it) => acc + it.value, 0);
+    document.getElementById('hud-net-count').textContent = state.bag.length;
+    document.getElementById('hud-net-max').textContent = getBagCapacity();
+    document.getElementById('hud-net-val').textContent = `($${bagVal})`;
+
+    document.getElementById('hud-hull-bar').style.width = `${Math.round((state.boat.hull / state.boat.maxHull) * 100)}%`;
+    document.getElementById('hud-fuel-bar').style.width = `${Math.round((state.boat.fuel / state.boat.maxFuel) * 100)}%`;
+
+    if (state.diver.active) {
+        const o2Pct = Math.max(0, Math.round((state.diver.oxygen / state.diver.maxOxygen) * 100));
+        document.getElementById('hud-o2-text').textContent = `${o2Pct}%`;
+        const o2Bar = document.getElementById('hud-oxygen-bar');
+        o2Bar.style.width = `${o2Pct}%`;
+        if (o2Pct <= 25) {
+            o2Bar.className = 'h-full bg-rose-500 animate-pulse-fast';
+        } else {
+            o2Bar.className = 'h-full bg-gradient-to-r from-cyan-400 to-blue-500';
+        }
+    }
+
+    const activeX = state.diver.active ? state.diver.x : state.boat.x;
+    const biome = getCurrentBiome(activeX);
+    document.getElementById('hud-biome').textContent = biome.name;
+
+    const depthM = state.diver.active
+        ? Math.max(0, Math.round((state.diver.y - WORLD.waterSurfaceY) / WORLD.pxPerMeter))
+        : (state.hook.y > WORLD.waterSurfaceY ? Math.round((state.hook.y - WORLD.waterSurfaceY) / WORLD.pxPerMeter) : 0);
+    document.getElementById('hud-depth').textContent = `${depthM} m`;
+
+    const weatherTxt = state.weather === 'STORM' ? '⛈️ Tormenta (+25% Venta)' : (state.weather === 'WINDY' ? '💨 Viento Fuerte' : '☀️ Despejado');
+    document.getElementById('hud-weather').textContent = weatherTxt;
+
+    // Mostrar botón de aparcar en Playa Puerto cuando el barco está en el muelle
+    const dockBtn = document.getElementById('btn-dock');
+    if (!state.diver.active && state.boat.x <= WORLD.portEndX) {
+        dockBtn.classList.remove('hidden');
+    } else {
+        dockBtn.classList.add('hidden');
+    }
+}
+
+/**
+ * ============================================================================
+ * 10. RENDERIZADO GRÁFICO (ATMOSFÉRICO, ILUMINACIÓN Y DETALLE)
+ * ============================================================================
+ */
+function render() {
+    ctx.clearRect(0, 0, state.width, state.height);
+
+    const activeX = state.diver.active ? state.diver.x : state.boat.x;
+    const biome = getCurrentBiome(activeX);
+
+    // 1. Cielo dinámico según ciclo día/noche y tormenta
+    const nightFactor = Math.max(0, Math.sin((state.dayCycle - 0.5) * Math.PI));
+    const skyGrad = ctx.createLinearGradient(0, -state.camY, 0, WORLD.waterSurfaceY - state.camY);
+    if (state.weather === 'STORM') {
+        skyGrad.addColorStop(0, '#0f172a');
+        skyGrad.addColorStop(1, '#334155');
+    } else if (nightFactor > 0.35) {
+        skyGrad.addColorStop(0, '#020617');
+        skyGrad.addColorStop(1, '#1e1b4b');
+    } else {
+        skyGrad.addColorStop(0, biome.skyTop);
+        skyGrad.addColorStop(1, '#bae6fd');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, state.width, Math.max(0, WORLD.waterSurfaceY - state.camY + 10));
+
+    // Sol o Luna
+    const celestialX = state.width * 0.8;
+    const celestialY = Math.max(45, (WORLD.waterSurfaceY - state.camY) * 0.35);
+    if (celestialY < WORLD.waterSurfaceY - state.camY) {
+        ctx.fillStyle = nightFactor > 0.4 ? '#f8fafc' : '#fde047';
+        ctx.beginPath();
+        ctx.arc(celestialX, celestialY, 26, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 2. Océano con gradiente de profundidad y atenuación de luz
+    const seaTopScreenY = Math.max(0, WORLD.waterSurfaceY - state.camY);
+    const seaGrad = ctx.createLinearGradient(0, seaTopScreenY, 0, state.height);
+    seaGrad.addColorStop(0, biome.seaTop);
+    seaGrad.addColorStop(0.45, biome.seaBot);
+    seaGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(0, seaTopScreenY, state.width, state.height - seaTopScreenY);
+
+    ctx.save();
+    ctx.translate(-state.camX, -state.camY);
+
+    // 3. Playa Puerto, Muelle y Faro en el extremo izquierdo (x = 0..620)
+    if (state.camX < 900) {
+        // Arena de la playa
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.moveTo(0, WORLD.waterSurfaceY - 35);
+        ctx.quadraticCurveTo(320, WORLD.waterSurfaceY - 25, 580, WORLD.waterSurfaceY + 160);
+        ctx.lineTo(0, WORLD.waterSurfaceY + 260);
+        ctx.closePath();
+        ctx.fill();
+
+        // Muelle de madera
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(140, WORLD.waterSurfaceY - 12, 340, 14);
+        for (let px = 160; px <= 460; px += 60) {
+            ctx.fillRect(px, WORLD.waterSurfaceY, 10, 45);
+        }
+
+        // Edificio Lonja & Astillero
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(90, WORLD.waterSurfaceY - 82, 130, 56);
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(80, WORLD.waterSurfaceY - 82);
+        ctx.lineTo(155, WORLD.waterSurfaceY - 115);
+        ctx.lineTo(230, WORLD.waterSurfaceY - 82);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 13px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏖️ LONJA & ASTILLERO', 155, WORLD.waterSurfaceY - 90);
+
+        // Faro Costero
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(25, WORLD.waterSurfaceY - 155, 34, 125);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(25, WORLD.waterSurfaceY - 125, 34, 24);
+        ctx.fillRect(25, WORLD.waterSurfaceY - 75, 34, 24);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(42, WORLD.waterSurfaceY - 165, 12, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 4. Rayos de luz solar submarinos (en capas superiores)
+    if (state.camY < 1400) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+        const startRay = Math.floor(state.camX / 360) * 360;
+        for (let rx = startRay; rx < state.camX + state.width + 360; rx += 360) {
+            const sway = Math.sin(state.time * 0.7 + rx) * 35;
+            ctx.beginPath();
+            ctx.moveTo(rx, WORLD.waterSurfaceY);
+            ctx.lineTo(rx + 60, WORLD.waterSurfaceY);
+            ctx.lineTo(rx + 180 + sway, WORLD.waterSurfaceY + 1200);
+            ctx.lineTo(rx - 80 + sway, WORLD.waterSurfaceY + 1200);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+
+    // 5. Corrientes Marinas
+    state.currents.forEach(c => {
+        if (Math.abs(c.x - (state.camX + state.width * 0.5)) > state.width) return;
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([14, 10]);
+        ctx.lineDashOffset = -state.time * 45 * Math.sign(c.vx);
+        for (let row = -1; row <= 1; row++) {
+            ctx.beginPath();
+            ctx.moveTo(c.x - c.w * 0.5, c.y + row * 28);
+            ctx.lineTo(c.x + c.w * 0.5, c.y + row * 28);
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+    });
+
+    // 6. Pecios Hundidos
+    state.shipwrecks.forEach(w => {
+        if (Math.abs(w.x - (state.camX + state.width * 0.5)) > state.width) return;
+        ctx.save();
+        ctx.translate(w.x, w.y);
+        ctx.rotate(-0.18);
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.moveTo(-75, -15);
+        ctx.lineTo(75, -15);
+        ctx.lineTo(50, 28);
+        ctx.lineTo(-55, 28);
+        ctx.closePath();
+        ctx.fill();
+        // Mástil roto
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-10, -15);
+        ctx.lineTo(-18, -75);
+        ctx.stroke();
+
+        // Cofre brillante si no está saqueado
+        if (!w.looted) {
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(15, -28, 26, 18);
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(15, -28, 26, 18);
+        }
+        ctx.rotate(0.18);
+        ctx.fillStyle = w.looted ? '#94a3b8' : '#fde047';
+        ctx.font = 'bold 13px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(w.looted ? `${w.name} (Saqueado)` : `⚓ ${w.name} ($${w.reward})`, 0, -85);
+        ctx.restore();
+    });
+
+    // 7. Bolsas de Aire / Fumarolas de Oxígeno
+    state.airPockets.forEach(ap => {
+        if (Math.abs(ap.x - (state.camX + state.width * 0.5)) > state.width) return;
+        if (Math.abs(ap.y - (state.camY + state.height * 0.5)) > state.height) return;
+        const scale = 0.4 + (ap.charge / 100) * 0.6;
+        ctx.save();
+        ctx.translate(ap.x, ap.y + Math.sin(ap.phase) * 4);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ap.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 11px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('O₂', 0, 4);
+        ctx.restore();
+    });
+
+    // 8. Fauna Marina
+    state.fishes.forEach(f => {
+        if (Math.abs(f.x - (state.camX + state.width * 0.5)) > state.width * 0.7) return;
+        if (Math.abs(f.y - (state.camY + state.height * 0.5)) > state.height * 0.7) return;
+        drawFishEntity(f);
+    });
+
+    // 9. Jefes Abisales
+    state.bosses.forEach(b => {
+        if (!b.alive) return;
+        if (Math.abs(b.x - (state.camX + state.width * 0.5)) > state.width) return;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        if (b.vx < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.size * 0.8, b.size * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Cola
+        ctx.beginPath();
+        ctx.moveTo(-b.size * 0.7, 0);
+        ctx.lineTo(-b.size * 1.2, -b.size * 0.45);
+        ctx.lineTo(-b.size * 1.2, b.size * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        // Ojo brillante
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(b.size * 0.45, -b.size * 0.12, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Barra de vida del Jefe
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(b.x - 60, b.y - b.size * 0.65, 120, 10);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(b.x - 58, b.y - b.size * 0.65 + 2, 116 * (b.hp / b.maxHp), 6);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 13px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.name, b.x, b.y - b.size * 0.65 - 6);
+    });
+
+    // 10. Superficie del Agua con Olas Animadas
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    const waveStart = Math.max(480, Math.floor(state.camX / 25) * 25);
+    for (let wx = waveStart; wx <= state.camX + state.width + 25; wx += 25) {
+        const wy = WORLD.waterSurfaceY + Math.sin(wx * 0.015 + state.time * 2.4) * 5;
+        if (wx === waveStart) ctx.moveTo(wx, wy);
+        else ctx.lineTo(wx, wy);
+    }
+    ctx.stroke();
+
+    // 11. Barco del Jugador (Evolución Estética + Bolsa Lateral Dinámica)
+    drawPlayerBoat();
+
+    // 12. Galeones Piratas
+    state.pirates.forEach(p => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(-58, -10);
+        ctx.lineTo(58, -10);
+        ctx.lineTo(42, 20);
+        ctx.lineTo(-42, 20);
+        ctx.closePath();
+        ctx.fill();
+        // Vela negra pirata
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.moveTo(0, -85);
+        ctx.quadraticCurveTo(36, -50, 0, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('☠️', 12, -46);
+        ctx.restore();
+    });
+
+    // 13. Sedal y Anzuelo
+    if (!state.diver.active) {
+        const tip = getRodTip();
+        const h = state.hook;
+        if (h.state === 'IDLE' || h.state === 'AIMING') {
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = h.state === 'AIMING' ? '#fde047' : 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(tip.x, tip.y);
+            const gLen = 65 + h.power * 90;
+            ctx.lineTo(tip.x + Math.sin(h.angle) * gLen, tip.y + Math.cos(h.angle) * gLen);
+            ctx.stroke();
+            ctx.restore();
+        }
+        ctx.strokeStyle = h.state === 'FIGHTING' && h.tension > 70 ? '#f43f5e' : '#f8fafc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(h.x, h.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 14. Buzo / Batiscafo Submarino + Bolsa que crece + Haz de Linterna
+    if (state.diver.active) {
+        drawDiverOrSubmarine();
+    }
+
+    // 15. Proyectiles, Partículas, Ondas Sonar y Textos Flotantes
+    state.projectiles.forEach(pr => {
+        ctx.save();
+        ctx.translate(pr.x, pr.y);
+        if (pr.type === 'HARPOON') {
+            ctx.rotate(Math.atan2(pr.vy, pr.vx));
+            ctx.strokeStyle = pr.electric ? '#38bdf8' : '#e2e8f0';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-14, 0);
+            ctx.lineTo(14, 0);
+            ctx.stroke();
+        } else {
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    });
+
+    state.sonarWaves.forEach(sw => {
+        ctx.save();
+        ctx.strokeStyle = `rgba(129, 140, 248, ${sw.alpha})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    });
+
+    state.particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    state.floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = `bold ${ft.size}px Fredoka, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+
+    ctx.restore();
+
+    // 16. Oscuridad abisal con foco de linterna cuando buceas profundo
+    if (state.diver.active && state.diver.y > WORLD.waterSurfaceY + 750 * WORLD.pxPerMeter) {
+        const depthFactor = Math.min(0.86, ((state.diver.y - WORLD.waterSurfaceY) / WORLD.pxPerMeter - 750) / 2200);
+        const sx = state.diver.x - state.camX;
+        const sy = state.diver.y - state.camY;
+        const lightGrad = ctx.createRadialGradient(sx, sy, 65, sx, sy, 360);
+        lightGrad.addColorStop(0, 'rgba(2, 6, 23, 0)');
+        lightGrad.addColorStop(1, `rgba(2, 6, 23, ${depthFactor})`);
+        ctx.fillStyle = lightGrad;
+        ctx.fillRect(0, 0, state.width, state.height);
+    }
+
+    // 17. Minimapa táctico inferior derecho
+    drawMinimap();
+}
+
+function drawPlayerBoat() {
+    const lv = state.levels.boat;
+    const bTier = BOAT_TIERS[Math.min(BOAT_TIERS.length - 1, lv - 1)];
+    const bob = Math.sin(state.time * 3) * 3;
+
+    ctx.save();
+    ctx.translate(state.boat.x, state.boat.y + bob);
+    ctx.rotate(state.boat.pitch);
+
+    const halfW = 36 + lv * 7;
+    const hullH = 16 + lv * 2;
+
+    // Casco evolutivo según nivel
+    ctx.fillStyle = bTier.color;
+    ctx.beginPath();
+    ctx.moveTo(-halfW, -6);
+    ctx.lineTo(halfW + 10, -6);
+    ctx.lineTo(halfW - 10, hullH);
+    ctx.lineTo(-halfW + 10, hullH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Franja estética
+    ctx.fillStyle = bTier.trim;
+    ctx.fillRect(-halfW + 4, -2, halfW * 2 - 4, 5);
+
+    // Cabina si es nivel 3 o superior
+    if (lv >= 3) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-halfW * 0.45, -24 - lv * 2, halfW * 0.7, 18 + lv * 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-halfW * 0.35, -20 - lv * 2, halfW * 0.45, 9);
+    }
+
+    // Bolsa lateral que se ensancha según la cantidad de peces capturados
+    const fillRatio = Math.min(1, state.bag.length / getBagCapacity());
+    if (state.bag.length > 0) {
+        const bagR = 10 + fillRatio * 18;
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-halfW * 0.65, 4, bagR * 1.2, bagR * 0.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    // Pescador y Caña
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(12, -22, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(12, -28, 13, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(16, -14);
+    ctx.lineTo(42, -38);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawDiverOrSubmarine() {
+    const d = state.diver;
+    const isSub = state.levels.suit >= 4; // Batiscafo / Submarino personal a partir de Nv.4
+    ctx.save();
+    ctx.translate(d.x, d.y);
+
+    // Cono de linterna direccional
+    ctx.save();
+    ctx.rotate(d.aimAngle);
+    const beam = ctx.createLinearGradient(0, 0, 260, 0);
+    beam.addColorStop(0, 'rgba(254, 240, 138, 0.32)');
+    beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(12, -6);
+    ctx.lineTo(260, -75);
+    ctx.lineTo(260, 75);
+    ctx.lineTo(12, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Bolsa de captura que cargas al bucear (crece al llenarse)
+    if (state.bag.length > 0) {
+        const bagScale = 0.7 + (state.bag.length / getBagCapacity()) * 1.1;
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-18, 12, 10 * bagScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    if (isSub) {
+        // Batiscafo / Minisubmarino amarillo-azul
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 30, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(12, -2, 10, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        // Buzo con tanque de O2
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.roundRect(-14, -8, 28, 16, 8);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-10, -13, 16, 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(14, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Arpón apuntando al cursor
+    ctx.rotate(d.aimAngle);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(10, 4);
+    ctx.lineTo(34, 4);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawFishEntity(f) {
+    const sp = f.sp;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    if (f.dir === -1) ctx.scale(-1, 1);
+
+    const s = sp.size;
+    const wiggle = Math.sin(f.phase * 2.2) * 4;
+
+    // Cola
+    ctx.fillStyle = sp.color;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.55, 0);
+    ctx.lineTo(-s * 1.1, -s * 0.42 + wiggle);
+    ctx.lineTo(-s * 1.1, s * 0.42 + wiggle);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cuerpo
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.72, s * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Detalle / franja
+    ctx.fillStyle = sp.accent;
+    ctx.beginPath();
+    ctx.ellipse(s * 0.1, 0, s * 0.35, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ojo
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s * 0.38, -s * 0.12, s * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = sp.hostile ? '#ef4444' : '#0f172a';
+    ctx.beginPath();
+    ctx.arc(s * 0.42, -s * 0.12, s * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawMinimap() {
+    const mw = 175, mh = 54;
+    const mx = state.width - mw - 14;
+    const my = state.height - mh - 14;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Playa izquierda
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(mx + 2, my + 2, 10, 12);
+
+    // Pecios
+    state.shipwrecks.forEach(w => {
+        if (w.looted) return;
+        const wx = mx + (w.x / WORLD.width) * mw;
+        const wy = my + 8 + ((w.y - WORLD.waterSurfaceY) / (WORLD.maxDepth * WORLD.pxPerMeter)) * (mh - 12);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(wx - 2, wy - 2, 4, 4);
+    });
+
+    // Jefes
+    state.bosses.forEach(b => {
+        if (!b.alive) return;
+        const bx = mx + (b.x / WORLD.width) * mw;
+        const by = my + 8 + ((b.y - WORLD.waterSurfaceY) / (WORLD.maxDepth * WORLD.pxPerMeter)) * (mh - 12);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(bx, by, 3, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Jugador
+    const px = mx + ((state.diver.active ? state.diver.x : state.boat.x) / WORLD.width) * mw;
+    const py = my + 8 + (state.diver.active ? ((state.diver.y - WORLD.waterSurfaceY) / (WORLD.maxDepth * WORLD.pxPerMeter)) * (mh - 12) : 0);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+/**
+ * ============================================================================
+ * 11. TIENDA DE LA PLAYA (LONJA & ASTILLERO CON DESCUENTOS) Y MISIONES
+ * ============================================================================
+ */
+function openShopModal() {
+    state.paused = true;
+    // Repostar combustible y reparar casco gratis al atracar
+    state.boat.hull = state.boat.maxHull;
+    state.boat.fuel = state.boat.maxFuel;
+
+    // Elegir un artículo con descuento rotativo (15% a 35%)
+    const discOpts = [15, 20, 25, 30, 35];
+    state.discountPct = discOpts[Math.floor(Math.random() * discOpts.length)];
+    const avail = UPGRADES_DEF.filter(u => state.levels[u.id] < u.maxLv);
+    if (avail.length > 0) {
+        state.discountItem = avail[Math.floor(Math.random() * avail.length)].id;
+    }
+
+    renderShopContent();
+    document.getElementById('shop-modal').classList.remove('hidden');
+}
+
+function renderShopContent() {
+    document.getElementById('shop-money').textContent = `$${Math.floor(state.money).toLocaleString()}`;
+    const rawVal = state.bag.reduce((s, it) => s + it.value, 0);
+    const stormMult = state.weather === 'STORM' ? 1.25 : 1.0;
+    const sellTotal = Math.round(rawVal * stormMult);
+
+    document.getElementById('shop-bag-count').textContent = state.bag.length;
+    document.getElementById('shop-bag-value').textContent = `$${sellTotal.toLocaleString()}`;
+    const stormTag = document.getElementById('shop-weather-bonus');
+    if (state.weather === 'STORM') stormTag.classList.remove('hidden');
+    else stormTag.classList.add('hidden');
+
+    const sellBtn = document.getElementById('btn-sell-all');
+    sellBtn.disabled = state.bag.length === 0;
+
+    const discUpg = UPGRADES_DEF.find(u => u.id === state.discountItem);
+    document.getElementById('shop-discount-banner').textContent = discUpg
+        ? `🏷️ ¡-${state.discountPct}% DTO en ${discUpg.name}!`
+        : '🏷️ ¡Ofertas del Puerto!';
+
+    const grid = document.getElementById('shop-items-grid');
+    grid.innerHTML = '';
+
+    UPGRADES_DEF.forEach(u => {
+        const curLv = state.levels[u.id];
+        const isMax = curLv >= u.maxLv;
+        const basePrice = Math.round(u.baseCost * Math.pow(u.mult, curLv));
+        const hasDiscount = !isMax && u.id === state.discountItem;
+        const finalPrice = hasDiscount ? Math.round(basePrice * (1 - state.discountPct / 100)) : basePrice;
+        const canAfford = !isMax && state.money >= finalPrice;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white border-2 ' + (hasDiscount ? 'border-amber-400' : 'border-slate-200') + ' rounded-2xl p-3.5 flex flex-col justify-between shadow-sm';
+        card.innerHTML = `
+            <div>
+                <div class="flex justify-between items-start gap-2 mb-1">
+                    <div class="font-bold text-slate-800 text-base flex items-center gap-1.5">
+                        <span class="text-xl">${u.icon}</span> ${u.name}
+                    </div>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Nv. ${curLv}/${u.maxLv}</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-3">${u.desc}</p>
+            </div>
+            <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+                <div>
+                    ${isMax ? '<span class="text-xs font-bold text-emerald-600">MÁXIMO ALCANZADO</span>' : `
+                        ${hasDiscount ? `<span class="text-xs line-through text-slate-400 mr-1">$${basePrice}</span><span class="text-xs bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded">-${state.discountPct}%</span>` : ''}
+                        <div class="text-base font-bold text-slate-800">$${finalPrice.toLocaleString()}</div>
+                    `}
+                </div>
+                <button ${isMax || !canAfford ? 'disabled' : ''} data-upg="${u.id}" data-price="${finalPrice}"
+                    class="upg-buy-btn px-4 py-2 rounded-xl font-bold text-xs cursor-pointer transition ${isMax ? 'bg-slate-200 text-slate-400' : (canAfford ? 'bg-amber-400 hover:bg-amber-300 text-amber-950 shadow' : 'bg-slate-200 text-slate-400')}">
+                    ${isMax ? 'Completado' : 'Mejorar'}
+                </button>
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+
+    grid.querySelectorAll('.upg-buy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.dataset.upg;
+            const price = parseInt(btn.dataset.price, 10);
+            if (state.money >= price) {
+                state.money -= price;
+                state.levels[id]++;
+                recalcPlayerStats(true);
+                sound.playCoin();
+                saveGame();
+                renderShopContent();
+            }
+        });
+    });
+}
+
+function renderMissionsModal() {
+    const list = document.getElementById('missions-list');
+    list.innerHTML = '';
+    state.missions.forEach(m => {
+        const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+        const div = document.createElement('div');
+        div.className = 'bg-slate-50 border border-slate-200 rounded-2xl p-3.5';
+        div.innerHTML = `
+            <div class="flex justify-between items-center mb-1">
+                <span class="font-bold text-slate-800">${m.title}</span>
+                <span class="text-xs font-bold ${m.done ? 'text-emerald-600' : 'text-amber-600'}">
+                    ${m.done ? '✅ Completado' : `Recompensa: $${m.reward}`}
+                </span>
+            </div>
+            <p class="text-xs text-slate-600 mb-2">${m.desc}</p>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
+            </div>
+            <div class="text-right text-[11px] text-slate-500 mt-1">${m.progress} / ${m.target}</div>
+        `;
+        list.appendChild(div);
+    });
+}
+
+/**
+ * ============================================================================
+ * 12. EVENTOS DE ENTRADA Y BUCLE PRINCIPAL
+ * ============================================================================
+ */
+function resize() {
+    state.width = window.innerWidth;
+    state.height = window.innerHeight;
+    canvas.width = state.width;
+    canvas.height = state.height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (!state.started || state.paused) return;
+
+    if (e.code === 'Space' && !e.repeat && !state.diver.active) {
+        mouse.down = true;
+        if (state.hook.state === 'IDLE') state.hook.state = 'AIMING';
+        else if (state.hook.state === 'SINKING') state.hook.state = 'REELING';
+    }
+    if (e.code === 'KeyB' && !e.repeat) toggleDive();
+    if (e.code === 'KeyQ' && !e.repeat) triggerSonar();
+    if (e.code === 'KeyF' && !e.repeat) fireHarpoonOrCannon();
+    if (e.code === 'KeyE' && !e.repeat && !state.diver.active && state.boat.x <= WORLD.portEndX) {
+        openShopModal();
+    }
+});
+
+window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+    if (e.code === 'Space') {
+        mouse.down = false;
+        if (state.hook.state === 'AIMING') {
+            state.hook.state = 'CASTING';
+            const spd = 8 + state.hook.power * 10;
+            state.hook.vx = Math.sin(state.hook.angle) * spd * 0.8;
+            state.hook.vy = Math.cos(state.hook.angle) * spd;
+            sound.playCast();
+        }
+    }
+});
+
+canvas.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.worldX = mouse.x + state.camX;
+    mouse.worldY = mouse.y + state.camY;
+});
+
+canvas.addEventListener('mousedown', e => {
+    if (!state.started || state.paused) return;
+    sound.init();
+    mouse.down = true;
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.worldX = mouse.x + state.camX;
+    mouse.worldY = mouse.y + state.camY;
+
+    if (state.diver.active) {
+        fireHarpoonOrCannon();
+    } else {
+        if (state.hook.state === 'IDLE') state.hook.state = 'AIMING';
+        else if (state.hook.state === 'SINKING') state.hook.state = 'REELING';
+    }
+});
+
+window.addEventListener('mouseup', () => {
+    mouse.down = false;
+    if (!state.diver.active && state.hook.state === 'AIMING') {
+        state.hook.state = 'CASTING';
+        const spd = 8 + state.hook.power * 10;
+        state.hook.vx = Math.sin(state.hook.angle) * spd * 0.8;
+        state.hook.vy = Math.cos(state.hook.angle) * spd;
+        sound.playCast();
+    }
+});
+
+// Botones UI
+document.getElementById('btn-start-new').addEventListener('click', () => {
+    sound.init();
+    state.started = true;
+    recalcPlayerStats(true);
+    initWorldEntities();
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('mobile-controls').classList.remove('hidden');
+});
+
+const savedPreview = loadSavePreview();
+if (savedPreview) {
+    const contBtn = document.getElementById('btn-continue');
+    contBtn.classList.remove('hidden');
+    document.getElementById('save-money-preview').textContent = `$${Math.floor(savedPreview.money || 0).toLocaleString()}`;
+    contBtn.addEventListener('click', () => {
+        sound.init();
+        applySavedGame(savedPreview);
+        state.started = true;
+        initWorldEntities();
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        document.getElementById('mobile-controls').classList.remove('hidden');
+    });
+}
+
+document.getElementById('btn-dock').addEventListener('click', openShopModal);
+document.getElementById('btn-close-shop').addEventListener('click', () => {
+    document.getElementById('shop-modal').classList.add('hidden');
+    state.paused = false;
+});
+document.getElementById('btn-sell-all').addEventListener('click', () => {
+    if (state.bag.length === 0) return;
+    const count = state.bag.length;
+    const rawVal = state.bag.reduce((s, it) => s + it.value, 0);
+    const total = Math.round(rawVal * (state.weather === 'STORM' ? 1.25 : 1.0));
+    state.money += total;
+    state.bag = [];
+    sound.playCoin();
+    advanceMission('m1', count);
+    saveGame();
+    renderShopContent();
+});
+
+document.getElementById('btn-dive').addEventListener('click', toggleDive);
+document.getElementById('btn-sonar').addEventListener('click', triggerSonar);
+document.getElementById('btn-missions').addEventListener('click', () => {
+    state.paused = true;
+    renderMissionsModal();
+    document.getElementById('missions-modal').classList.remove('hidden');
+});
+document.getElementById('btn-close-missions').addEventListener('click', () => {
+    document.getElementById('missions-modal').classList.add('hidden');
+    state.paused = false;
+});
+document.getElementById('btn-mute').addEventListener('click', e => {
+    sound.init();
+    e.currentTarget.textContent = sound.toggleMute() ? '🔇' : '🔊';
+});
+
+// Controles táctiles móviles
+const bindHold = (id, code) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', e => { e.preventDefault(); keys[code] = true; });
+    el.addEventListener('touchend', e => { e.preventDefault(); keys[code] = false; });
+};
+bindHold('mob-left', 'ArrowLeft');
+bindHold('mob-right', 'ArrowRight');
+bindHold('mob-up', 'ArrowUp');
+bindHold('mob-down', 'ArrowDown');
+bindHold('mob-dash', 'ShiftLeft');
+document.getElementById('mob-fire').addEventListener('touchstart', e => {
+    e.preventDefault();
+    fireHarpoonOrCannon();
+});
+
+let lastTs = 0;
+function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+}
+
+initWorldEntities();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
